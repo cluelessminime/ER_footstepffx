@@ -1,0 +1,12 @@
+Add this to your existing .me3 profile if STEPEFFECTS is next to it:
+
+[[packages]]
+path = 'STEPEFFECTS/mod'
+
+Or point at the actual absolute directory, for example:
+
+[[packages]]
+path = 'D:\Mods\STEPEFFECTS\mod'
+
+Use ONE entry. Paths are relative to the profile itself, not the game.
+STEPEFFECTS does not modify the profile or launch the game.

@@ -1,0 +1,16 @@
+STEPEFFECTS C# 0.2.0 validation status
+=====================================
+Implemented: C# source, INI, direct archive adapter, two FXR clones, resource-list
+copying, dry-run, backup/restore, Steam/Oodle path lookup, list generation,
+12 synthetic self-tests, Windows publishing script, ME3 instructions.
+
+Verified during generation: public SoulsFormatsNEXT BND4/BinderFile, FXR3,
+DCX, and Oodle.SearchPaths APIs; upstream GPL license; ME3 package path syntax.
+
+NOT executed: C# compilation, self-tests, Windows publishing, actual archive
+round trip, performance/size measurements, game launch, ME3 in-game tests.
+Blockers: no .NET SDK or GitHub network access in build container; actual
+working mod archive and Windows game environment were not provided.
+
+The developer must run Build EXE.bat, then List Effects.bat, Verify Effects.bat
+and the in-game checklist. Do not publish before these gates pass.

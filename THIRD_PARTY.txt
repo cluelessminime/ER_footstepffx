@@ -1,0 +1,18 @@
+STEPEFFECTS configurator (new C# source): GPL-3.0-only for the linked build.
+SoulsFormatsNEXT: GPL-3.0; https://github.com/soulsmods/SoulsFormatsNEXT
+The Windows build records the exact source revision and packages its source.
+SoulsFormatsNEXT originates from TKGP / Joseph Anderson and community contributors.
+
+The upstream project uses NuGet dependencies including BouncyCastle.Cryptography,
+DrSwizzler, System.Text.Encoding.CodePages, System.ValueTuple and ZstdNet.
+The .NET self-contained runtime and transitive dependencies also have their own
+license and notice requirements. This file is a starting attribution, NOT a
+complete third-party notice bundle. Before publishing, inventory restored packages
+(dotnet list src/STEPEFFECTS.csproj package --include-transitive), collect applicable
+license and NOTICE files, satisfy corresponding-source requirements for the exact
+build and include any required .NET runtime third-party notices.
+
+Oodle is proprietary and is NOT shipped. The configurator reads the DLL from the
+user's own installed game where needed. No game assets are in this developer ZIP.
+Verify asset redistribution permission and current Nexus Mods upload rules before
+public release. Disclose AI-assisted configurator code and documentation as required.

@@ -1,0 +1,102 @@
+name: Build STEPEFFECTS (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional new tag for a DRAFT release (e.g. v1.0.0). Leave blank to test only.'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - name: Check out exact source commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.404'
+      - name: Build and run existing self-tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((dotnet --version).Trim() -ne '10.0.404') { throw 'Unexpected SDK version.' }
+          if (-not (Test-Path 'vendor/SoulsFormatsNEXT/SoulsFormats/SoulsFormats.csproj')) { throw 'Vendored source missing; refusing to fetch an unpinned dependency.' }
+          if ((Get-Content SoulsFormatsNEXT-revision.txt -Raw).Trim() -ne 'e25d1a5c3cda83b801fdefe00f4d2903892cc526') { throw 'Unexpected dependency revision.' }
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\Build.ps1 -SkipReleaseCopy
+          if ($LASTEXITCODE -ne 0) { throw "Build or self-tests failed: $LASTEXITCODE" }
+      - name: Prepare release files and checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outputs = @(Get-ChildItem build -Directory -Filter 'publish-*')
+          if ($outputs.Count -ne 1) { throw 'Expected exactly one fresh publish directory.' }
+          $payload = New-Item -ItemType Directory -Path ci-output/payload -Force
+          $release = New-Item -ItemType Directory -Path ci-output/release -Force
+          Copy-Item (Join-Path $outputs[0].FullName '*') $payload.FullName -Recurse -Force
+          if (-not (Test-Path (Join-Path $payload.FullName 'ApplyEffects.exe'))) { throw 'Missing executable.' }
+          foreach ($file in @('STEPEFFECTS.ini','README.txt','LICENSE.txt','THIRD_PARTY.txt','ME3-profile-entry.txt','Restore Previous Effects.bat','Verify Effects.bat','List Effects.bat')) {
+            Copy-Item -LiteralPath $file -Destination $payload.FullName
+          }
+          @("Source commit: $env:GITHUB_SHA", "Repository: $env:GITHUB_REPOSITORY", "Build run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID", "SDK: $(dotnet --version)", "SoulsFormatsNEXT: $((Get-Content SoulsFormatsNEXT-revision.txt -Raw).Trim())", 'Game assets not included. Synthetic tests only; validate in-game before publishing.') | Set-Content (Join-Path $payload.FullName 'BUILD_INFO.txt') -Encoding utf8
+          # Preserve any companion runtime files and collect the restored package inventory.
+          & dotnet list src/STEPEFFECTS.csproj package --include-transitive | Out-File (Join-Path $payload.FullName 'DEPENDENCIES.txt') -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency inventory failed.' }
+          Copy-Item (Join-Path $payload.FullName 'BUILD_INFO.txt') $release.FullName
+          Copy-Item (Join-Path $payload.FullName 'ApplyEffects.exe') $release.FullName
+          Compress-Archive -Path (Join-Path $payload.FullName '*') -DestinationPath (Join-Path $release.FullName 'STEPEFFECTS-configurator-win-x64.zip') -CompressionLevel Optimal
+          $names = @('ApplyEffects.exe','STEPEFFECTS-configurator-win-x64.zip')
+          $lines = foreach ($name in $names) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $release.FullName $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name"
+          }
+          $lines | Set-Content (Join-Path $release.FullName 'SHA256SUMS.txt') -Encoding ascii
+          $lines | Write-Host
+      - name: Attest the executable and configurator ZIP
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ci-output/release/ApplyEffects.exe
+            ci-output/release/STEPEFFECTS-configurator-win-x64.zip
+          create-storage-record: false
+      - name: Upload build files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: STEPEFFECTS-win-x64
+          path: ci-output/release/
+          if-no-files-found: error
+          compression-level: 0
+      - name: Create optional draft release
+        if: ${{ inputs.release_tag != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          if ($tag -notmatch '^v\d+\.\d+\.\d+([.-][A-Za-z0-9.-]+)?$') { throw 'Use a new version tag such as v1.0.0.' }
+          # Refuse to associate a new build with an already-existing tag.
+          $existing = & git ls-remote --tags origin "refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check the tag.' }
+          if ($existing) { throw 'Tag already exists. Use a new version.' }
+          $assets = @(Get-ChildItem ci-output/release -File | ForEach-Object { $_.FullName })
+          & gh release create $tag @assets --draft --target $env:GITHUB_SHA --title "STEPEFFECTS $tag" --notes "Configurator only; no Elden Ring game assets. Built from $env:GITHUB_SHA. See BUILD_INFO.txt and SHA256SUMS.txt. Validate the complete mod and review third-party notices before publishing."
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed.' }

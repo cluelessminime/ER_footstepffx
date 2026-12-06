@@ -1,0 +1,18 @@
+# Build outputs and local game data
+**/bin/
+**/obj/
+/build/
+/dist/
+/ci-output/
+/mod/
+/backups/
+*.bak
+*.tmp
+*.log
+.stepeffects.lock
+*.user
+*.suo
+.vs/
+/oo2core*_win64.dll
+/supported_effects.txt
+/unsupported_effects.txt
