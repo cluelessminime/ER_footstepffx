@@ -68,7 +68,7 @@ uint version;
     try {
         [System.IO.File]::WriteAllText($oodleFile, $originalText.Replace($needle, $compat), [System.Text.UTF8Encoding]::new($false))
         Write-Host 'Applied legacy Oodle 2.6 compatibility patch for this build.'
-        Run 'dotnet' @('publish',$project,'-c','Release','-r','win-x64','--self-contained','true','-p:PublishSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true','-p:EnableCompressionInSingleFile=true','-p:PublishTrimmed=false','-o',$out)
+        Run 'dotnet' @('publish',$project,'-c','Release','-r','win-x64','--self-contained','true','-p:PublishSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true','-p:EnableCompressionInSingleFile=true','-p:PublishTrimmed=false','-p:EnableSourceLink=false','-p:EnableSourceControlManagerQueries=false','-o',$out)
     } finally {
         [System.IO.File]::WriteAllBytes($oodleFile, $originalBytes)
     }
